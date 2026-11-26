@@ -22,6 +22,9 @@ pref-table-format =
 pref-table-format-description = PDF 中的表格在 Markdown 输出中的渲染方式。
 pref-table-markdown = Markdown
 pref-table-html = HTML
+pref-tables-to-file =
+    .label = 表格写入单独文件
+pref-tables-to-file-description = 将提取的表格写入 .md 旁边的 `md_tables/` 文件夹并插入链接，而不是内联到 Markdown 中。关闭（默认）时表格直接包含在 .md 中。
 pref-pages =
     .label = 处理的页码
 pref-pages-description = 只处理这些页（从 0 开始）。例如：`0-9` = 前十页，`0,2,5-7` = 单页与区间混合。留空表示处理整篇文档。

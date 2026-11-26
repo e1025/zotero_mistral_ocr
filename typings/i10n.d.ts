@@ -23,6 +23,8 @@ export type FluentMessageId =
   | 'pref-table-format-description'
   | 'pref-table-html'
   | 'pref-table-markdown'
+  | 'pref-tables-to-file'
+  | 'pref-tables-to-file-description'
   | 'pref-title'
   | 'startup-begin'
   | 'startup-finish';

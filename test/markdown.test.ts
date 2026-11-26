@@ -241,6 +241,43 @@ describe("markdown utils", function () {
     );
   });
 
+  it("links tables to separate files when tablesToFile is on", function () {
+    const tableContent = "| a | b |\n| --- | --- |\n| 1 | 2 |";
+    const pages: OcrPage[] = [
+      {
+        index: 0,
+        markdown: "before [tbl-0.md](tbl-0.md) after",
+        tables: [{ id: "tbl-0.md", content: tableContent, format: "markdown" }],
+      },
+    ];
+    const { markdown, tables } = assembleMarkdown(pages, {
+      includeImages: false,
+      tablesToFile: true,
+      tablesDir: "md_tables",
+    });
+    assert.strictEqual(markdown, "before [tbl-0.md](md_tables/tbl-0.md) after");
+    assert.deepStrictEqual(tables, [
+      { fileName: "tbl-0.md", content: tableContent, tableId: "tbl-0.md" },
+    ]);
+  });
+
+  it("appends a table link at the end of the page when there is no reference", function () {
+    const pages: OcrPage[] = [
+      {
+        index: 2,
+        markdown: "some text",
+        tables: [{ id: "tbl-1", content: "<table></table>", format: "html" }],
+      },
+    ];
+    const { markdown, tables } = assembleMarkdown(pages, {
+      includeImages: false,
+      tablesToFile: true,
+      tablesDir: "md_tables",
+    });
+    assert.strictEqual(markdown, "some text\n\n[tbl-1](md_tables/tbl-1.html)");
+    assert.strictEqual(tables[0].fileName, "tbl-1.html");
+  });
+
   it("drops images when includeImages is false but keeps text", function () {
     const pages: OcrPage[] = [
       {

@@ -74,6 +74,7 @@ const prefs = {
   includeImages: true,
   excludeHeadersFooters: true,
   tableFormat: "markdown",
+  tablesToFile: process.env.TABLES_TO_FILE === "1",
   pages: "",
 };
 

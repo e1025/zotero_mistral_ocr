@@ -5,4 +5,5 @@ pref("maxFileSizeMB", 100);
 pref("includeImages", true);
 pref("excludeHeadersFooters", true);
 pref("tableFormat", "markdown");
+pref("tablesToFile", false);
 pref("pages", "");

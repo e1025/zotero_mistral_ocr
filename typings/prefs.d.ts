@@ -14,6 +14,7 @@ declare namespace _ZoteroTypes {
       "includeImages": boolean;
       "excludeHeadersFooters": boolean;
       "tableFormat": string;
+      "tablesToFile": boolean;
       "pages": string;
     };
   }

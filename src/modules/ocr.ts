@@ -188,6 +188,7 @@ function writeBinaryFile(path: string, binary: string): void {
 interface ConvertResult {
   mdPath: string;
   imageCount: number;
+  tableCount: number;
   pagesProcessed: number;
   attachmentItemID: number;
 }
@@ -301,9 +302,13 @@ export async function convertAttachment(
 
   progress?.("Assembling Markdown…", 80);
   const imagesDirName = "md_images";
-  const { markdown, images } = assembleMarkdown(response.pages, {
+  const tablesDirName = "md_tables";
+  const tablesToFile = getPref("tablesToFile");
+  const { markdown, images, tables } = assembleMarkdown(response.pages, {
     includeImages,
     imagesDir: imagesDirName,
+    tablesToFile,
+    tablesDir: tablesDirName,
   });
 
   const rawParentID = attachment.parentItemID;
@@ -367,6 +372,25 @@ export async function convertAttachment(
     }
   }
 
+  let tableCount = 0;
+  if (tables.length) {
+    const tablesDir = `${parentDir}/${tablesDirName}`;
+    const tablesDirFile = Zotero.File.pathToFile(tablesDir);
+    if (!tablesDirFile.exists()) {
+      tablesDirFile.create(
+        Components.interfaces.nsIFile.DIRECTORY_TYPE ?? 1,
+        0o755,
+      );
+    }
+    for (const table of tables) {
+      await Zotero.File.putContentsAsync(
+        `${tablesDir}/${table.fileName}`,
+        table.content,
+      );
+      tableCount++;
+    }
+  }
+
   progress?.("Adding Markdown attachment to Zotero…", 90);
   const mdItem = await Zotero.Attachments.linkFromFile({
     file: mdPath,
@@ -387,6 +411,7 @@ export async function convertAttachment(
   return {
     mdPath,
     imageCount,
+    tableCount,
     pagesProcessed:
       response.usage_info?.pages_processed ?? response.pages.length,
     attachmentItemID: mdItem.id,

@@ -22,6 +22,9 @@ pref-table-format =
 pref-table-format-description = How tables from the PDF are rendered in the Markdown output.
 pref-table-markdown = Markdown
 pref-table-html = HTML
+pref-tables-to-file =
+    .label = Tables to a separate file
+pref-tables-to-file-description = Write extracted tables to an `md_tables/` folder next to the .md and link to them, instead of inlining them in the Markdown. Off (default) = tables are included directly in the .md.
 pref-pages =
     .label = Pages to process
 pref-pages-description = Only process these pages (0-based). Examples: `0-9` = first ten pages, `0,2,5-7` = a mix of single pages and ranges. Leave empty to process the whole document.

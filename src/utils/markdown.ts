@@ -53,6 +53,15 @@ export interface ExtractedImage {
   ext: string;
 }
 
+export interface ExtractedTable {
+  /** File name to write, e.g. "tbl-0.md" */
+  fileName: string;
+  /** Table content in the configured table format */
+  content: string;
+  /** The table id used in the page markdown placeholder */
+  tableId: string;
+}
+
 export interface DocumentMeta {
   title?: string;
   authors?: string;
@@ -218,6 +227,14 @@ export function ensureImageFileName(imageId: string, ext: string): string {
   return /\.[a-zA-Z0-9]{2,5}$/.test(imageId) ? imageId : `${imageId}.${ext}`;
 }
 
+/** Ensure a table file name has an extension matching its format. */
+export function ensureTableFileName(id: string, format?: string): string {
+  if (/\.[a-zA-Z0-9]{2,5}$/.test(id)) {
+    return id;
+  }
+  return `${id}.${format === "html" ? "html" : "md"}`;
+}
+
 /**
  * Rewrite markdown image links that reference OCR image ids to point at
  * `images/<fileName>`. Links whose URL matches an image id (exactly or as a
@@ -260,36 +277,62 @@ export function assembleMarkdown(
     includeImages: boolean;
     pageSeparator?: string;
     imagesDir?: string;
+    /** When true, tables are collected for writing to separate files and the
+     * markdown links to them; when false (default) tables are inlined. */
+    tablesToFile?: boolean;
+    tablesDir?: string;
   },
-): { markdown: string; images: ExtractedImage[] } {
+): { markdown: string; images: ExtractedImage[]; tables: ExtractedTable[] } {
   const imagesDir = options.imagesDir ?? "images";
+  const tablesDir = options.tablesDir ?? "md_tables";
+  const tablesToFile = options.tablesToFile ?? false;
   const sorted = [...pages].sort((a, b) => a.index - b.index);
   const separator = options.pageSeparator ?? "\n\n";
   const images: ExtractedImage[] = [];
+  const tables: ExtractedTable[] = [];
   const usedFileNames = new Set<string>();
   const parts: string[] = [];
   for (const page of sorted) {
     let md = page.markdown ?? "";
-    // Inline extracted tables directly into the markdown: replace the
-    // table-id placeholder when the markdown references it, otherwise
-    // append the table content at the end of the page. Tables are never
-    // written to separate files.
+    // Tables: inline the content directly into the markdown by default, or
+    // (tablesToFile) collect them for separate files and link to those.
     for (const table of page.tables ?? []) {
       const content = table.content ?? "";
       if (!content) {
         continue;
       }
       const id = table.id ?? "";
-      if (id && md.includes(id)) {
-        // The page markdown holds a placeholder link like [tbl-0.md](tbl-0.md)
-        // — replace the whole link with the table content, then any remaining
-        // bare id occurrences.
-        md = md.split(`[${id}](${id})`).join(content);
-        md = md.split(`![${id}](${id})`).join(content);
-        md = md.split(id).join(content);
-      } else {
-        md = `${md}\n\n${content}`;
+      if (!tablesToFile) {
+        if (id && md.includes(id)) {
+          // Placeholder link like [tbl-0.md](tbl-0.md) — replace the whole
+          // link with the table content, then any remaining bare id.
+          md = md.split(`[${id}](${id})`).join(content);
+          md = md.split(`![${id}](${id})`).join(content);
+          md = md.split(id).join(content);
+        } else {
+          md = `${md}\n\n${content}`;
+        }
+        continue;
       }
+      let fileName = ensureTableFileName(
+        id || `table-${tables.length}`,
+        table.format,
+      );
+      if (usedFileNames.has(fileName)) {
+        fileName = `p${page.index}-${fileName}`;
+      }
+      usedFileNames.add(fileName);
+      const link = `${tablesDir}/${fileName}`;
+      if (id && md.includes(`[${id}](${id})`)) {
+        md = md.split(`[${id}](${id})`).join(`[${id}](${link})`);
+      } else if (id && md.includes(`![${id}](${id})`)) {
+        md = md.split(`![${id}](${id})`).join(`[${id}](${link})`);
+      } else if (id && md.includes(id)) {
+        md = md.split(id).join(`[${id}](${link})`);
+      } else {
+        md = `${md}\n\n[${id || fileName}](${link})`;
+      }
+      tables.push({ fileName, content, tableId: id });
     }
     const pageImages: ExtractedImage[] = [];
     if (options.includeImages && page.images) {
@@ -326,7 +369,7 @@ export function assembleMarkdown(
     images.push(...pageImages);
     parts.push(rewriteImageLinks(md, pageImages, imagesDir));
   }
-  return { markdown: parts.join(separator), images };
+  return { markdown: parts.join(separator), images, tables };
 }
 
 function yamlEscape(value: string): string {
