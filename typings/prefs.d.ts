@@ -7,8 +7,13 @@
 declare namespace _ZoteroTypes {
   interface Prefs {
     PluginPrefsMap: {
-      "enable": boolean;
-      "input": string;
+      "apiKey": string;
+      "model": string;
+      "maxPages": number;
+      "maxFileSizeMB": number;
+      "includeImages": boolean;
+      "tableFormat": string;
+      "pages": string;
     };
   }
 }

@@ -1,0 +1,142 @@
+import { assert } from "chai";
+import {
+  assembleMarkdown,
+  base64ToBytes,
+  binaryStringToBytes,
+  buildFrontmatter,
+  buildMultipartBody,
+  bytesToBase64,
+  countPdfPages,
+  ensureImageFileName,
+  rewriteImageLinks,
+  splitDataUri,
+  validatePagesPref,
+  OcrPage,
+} from "../src/utils/markdown";
+
+describe("markdown utils", function () {
+  it("round-trips bytes <-> base64", function () {
+    const bytes = binaryStringToBytes("hello \x00\xff world");
+    const b64 = bytesToBase64(bytes);
+    assert.strictEqual(b64, btoa("hello \x00\xff world"));
+    assert.deepStrictEqual(Array.from(base64ToBytes(b64)), Array.from(bytes));
+  });
+
+  it("splits data uris", function () {
+    const { base64, ext } = splitDataUri("data:image/jpeg;base64,QUJD");
+    assert.strictEqual(base64, "QUJD");
+    assert.strictEqual(ext, "jpg");
+    const raw = splitDataUri("QUJD");
+    assert.strictEqual(raw.base64, "QUJD");
+    assert.strictEqual(raw.ext, "png");
+  });
+
+  it("builds a multipart body containing fields, file and boundary", function () {
+    const enc = new TextEncoder();
+    const body = buildMultipartBody(
+      { purpose: "ocr" },
+      "file",
+      "paper.pdf",
+      enc.encode("PDFBYTES"),
+      "application/pdf",
+      "BOUNDARY",
+    );
+    const text = new TextDecoder().decode(body);
+    assert.include(text, 'name="purpose"');
+    assert.include(text, "ocr");
+    assert.include(text, 'name="file"; filename="paper.pdf"');
+    assert.include(text, "Content-Type: application/pdf");
+    assert.include(text, "PDFBYTES");
+    assert.isTrue(text.trimEnd().endsWith("--BOUNDARY--"));
+  });
+
+  it("validates the pages preference", function () {
+    assert.isUndefined(validatePagesPref(""));
+    assert.isUndefined(validatePagesPref("   "));
+    assert.strictEqual(validatePagesPref("0-9"), "0-9");
+    assert.strictEqual(validatePagesPref("0,2,5-7"), "0,2,5-7");
+    assert.throws(() => validatePagesPref("abc"));
+    assert.throws(() => validatePagesPref("1-"));
+  });
+
+  it("ensures image file names have extensions", function () {
+    assert.strictEqual(ensureImageFileName("img-0", "png"), "img-0.png");
+    assert.strictEqual(ensureImageFileName("img-0.jpeg", "png"), "img-0.jpeg");
+  });
+
+  it("rewrites image links that reference image ids", function () {
+    const md = "before ![figure 1](img-0.jpeg) after ![ext](https://x/y.png)";
+    const out = rewriteImageLinks(md, [
+      {
+        fileName: "img-0.jpeg",
+        base64: "QUJD",
+        imageId: "img-0.jpeg",
+        ext: "jpeg",
+      },
+    ]);
+    assert.strictEqual(
+      out,
+      "before ![figure 1](images/img-0.jpeg) after ![ext](https://x/y.png)",
+    );
+  });
+
+  it("assembles markdown from pages in index order and extracts images", function () {
+    const pages: OcrPage[] = [
+      {
+        index: 1,
+        markdown: "page two ![i](img-1.png)",
+        images: [
+          { image_id: "img-1.png", image_base64: "data:image/png;base64,QUJD" },
+        ],
+      },
+      { index: 0, markdown: "page one", images: [] },
+    ];
+    const { markdown, images } = assembleMarkdown(pages, {
+      includeImages: true,
+    });
+    assert.strictEqual(markdown, "page one\n\npage two ![i](images/img-1.png)");
+    assert.strictEqual(images.length, 1);
+    assert.strictEqual(images[0].fileName, "img-1.png");
+    assert.strictEqual(images[0].base64, "QUJD");
+  });
+
+  it("drops images when includeImages is false but keeps text", function () {
+    const pages: OcrPage[] = [
+      {
+        index: 0,
+        markdown: "text ![i](img-0.png)",
+        images: [{ image_id: "img-0.png", image_base64: "QUJD" }],
+      },
+    ];
+    const { markdown, images } = assembleMarkdown(pages, {
+      includeImages: false,
+    });
+    assert.strictEqual(images.length, 0);
+    assert.strictEqual(markdown, "text ![i](img-0.png)");
+  });
+
+  it("builds frontmatter with metadata", function () {
+    const fm = buildFrontmatter({
+      title: 'A "quoted" title',
+      authors: "Doe, John",
+      doi: "10.1000/xyz",
+      sourceFileName: "paper.pdf",
+      model: "mistral-ocr-latest",
+      pagesProcessed: 12,
+    });
+    assert.include(fm, 'title: "A \\"quoted\\" title"');
+    assert.include(fm, 'authors: "Doe, John"');
+    assert.include(fm, 'doi: "10.1000/xyz"');
+    assert.include(fm, "pages_processed: 12");
+    assert.match(fm, /^---\n/);
+    assert.match(fm, /\n---$/);
+  });
+
+  it("counts PDF page markers in bytes", function () {
+    const pdf = new TextEncoder().encode(
+      "1 0 obj<</Type/Pages/Kids[2 0 R]>>endobj 2 0 obj<</Type/Page/Parent 1 0 R>>endobj 3 0 obj<</Type /Page >>endobj",
+    );
+    assert.strictEqual(countPdfPages(pdf), 2);
+    assert.isNull(countPdfPages(new TextEncoder().encode("no pages here")));
+  });
+});

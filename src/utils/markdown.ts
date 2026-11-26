@@ -1,0 +1,302 @@
+/**
+ * Pure helpers for the Mistral OCR pipeline: request/response shaping,
+ * multipart body building, base64 conversion and Markdown assembly.
+ * No Zotero globals are used here so the functions are unit-testable.
+ */
+
+export interface OcrImage {
+  image_id: string;
+  image_base64?: string | null;
+  top_left_x?: number;
+  top_left_y?: number;
+  bottom_right_x?: number;
+  bottom_right_y?: number;
+}
+
+export interface OcrPage {
+  index: number;
+  markdown: string;
+  images?: OcrImage[] | null;
+  dimensions?: { dpi: number; height: number; width: number } | null;
+  blocks?: unknown[] | null;
+  header?: string | null;
+  footer?: string | null;
+  tables?: unknown[] | null;
+}
+
+export interface OcrResponse {
+  pages: OcrPage[];
+  model: string;
+  usage_info?: {
+    pages_processed: number;
+    doc_size_bytes?: number | null;
+  };
+}
+
+export interface ExtractedImage {
+  /** File name to write, e.g. "img-0.png" (extension included) */
+  fileName: string;
+  /** Raw base64 payload (no data: prefix) */
+  base64: string;
+  /** The image_id used inside the page markdown */
+  imageId: string;
+  /** Image file extension, e.g. "png" */
+  ext: string;
+}
+
+export interface DocumentMeta {
+  title?: string;
+  authors?: string;
+  date?: string;
+  doi?: string;
+  url?: string;
+  sourceFileName?: string;
+  model?: string;
+  pagesProcessed?: number;
+}
+
+/** Convert a binary string (one char per byte) to bytes. */
+export function binaryStringToBytes(bin: string): Uint8Array {
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    out[i] = bin.charCodeAt(i) & 0xff;
+  }
+  return out;
+}
+
+/** Convert bytes to a base64 string (chunked to avoid call-stack limits). */
+export function bytesToBase64(bytes: Uint8Array): string {
+  let bin = "";
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  }
+  return btoa(bin);
+}
+
+/** Convert a base64 string (no data: prefix) to bytes. */
+export function base64ToBytes(base64: string): Uint8Array {
+  const bin = atob(base64);
+  return binaryStringToBytes(bin);
+}
+
+/** Strip an optional `data:image/...;base64,` prefix, return [base64, ext]. */
+export function splitDataUri(uri: string): { base64: string; ext: string } {
+  const match = /^data:image\/([a-zA-Z0-9.+-]+);base64,(.*)$/s.exec(uri);
+  if (match) {
+    const ext = match[1] === "jpeg" ? "jpg" : match[1].toLowerCase();
+    return { base64: match[2], ext };
+  }
+  return { base64: uri, ext: "png" };
+}
+
+/** Build a multipart/form-data body as a single Uint8Array (binary-safe). */
+export function buildMultipartBody(
+  fields: Record<string, string>,
+  fileField: string,
+  fileName: string,
+  fileBytes: Uint8Array,
+  fileContentType: string,
+  boundary: string,
+): Uint8Array {
+  const enc = new TextEncoder();
+  const parts: Uint8Array[] = [];
+  for (const [name, value] of Object.entries(fields)) {
+    parts.push(
+      enc.encode(
+        `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`,
+      ),
+    );
+  }
+  parts.push(
+    enc.encode(
+      `--${boundary}\r\nContent-Disposition: form-data; name="${fileField}"; filename="${fileName}"\r\nContent-Type: ${fileContentType}\r\n\r\n`,
+    ),
+  );
+  parts.push(fileBytes);
+  parts.push(enc.encode(`\r\n--${boundary}--\r\n`));
+  const total = parts.reduce((sum, p) => sum + p.length, 0);
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
+
+/**
+ * Validate the optional `pages` preference.
+ * Accepts "" (all pages) or a comma-separated list of 0-based page numbers
+ * and ranges, e.g. "0,1,2" or "0-5" or "0,2-4".
+ * Returns undefined for "all pages", otherwise the normalized string.
+ */
+export function validatePagesPref(input: string): string | undefined {
+  const trimmed = (input ?? "").trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  const pattern = /^\d+(-\d+)?(,\d+(-\d+)?)*$/;
+  if (!pattern.test(trimmed)) {
+    throw new Error(
+      `Invalid pages preference "${trimmed}". Use e.g. "0-9" or "0,2,5".`,
+    );
+  }
+  return trimmed;
+}
+
+/** Guess a file extension from a data: URI, defaulting to png. */
+export function imageExtensionFromDataUri(uri: string): string {
+  return splitDataUri(uri).ext;
+}
+
+/**
+ * Rough PDF page count by scanning raw bytes for "/Type /Page" markers
+ * (not followed by a letter, so "/Pages" is excluded). Returns null when no
+ * markers are found (e.g. compressed object streams).
+ */
+export function countPdfPages(bytes: Uint8Array): number | null {
+  const needle = new TextEncoder().encode("/Type");
+  const page = new TextEncoder().encode("/Page");
+  let count = 0;
+  let i = 0;
+  while (i <= bytes.length - needle.length) {
+    let match = true;
+    for (let j = 0; j < needle.length; j++) {
+      if (bytes[i + j] !== needle[j]) {
+        match = false;
+        break;
+      }
+    }
+    if (!match) {
+      i++;
+      continue;
+    }
+    let k = i + needle.length;
+    while (
+      k < bytes.length &&
+      (bytes[k] === 0x20 ||
+        bytes[k] === 0x09 ||
+        bytes[k] === 0x0a ||
+        bytes[k] === 0x0d)
+    ) {
+      k++;
+    }
+    let m = 0;
+    for (; m < page.length; m++) {
+      if (k + m >= bytes.length || bytes[k + m] !== page[m]) {
+        break;
+      }
+    }
+    if (m === page.length) {
+      const next = bytes[k + m];
+      const isLetter =
+        next !== undefined &&
+        ((next >= 65 && next <= 90) || (next >= 97 && next <= 122));
+      if (!isLetter) {
+        count++;
+        i = k + m;
+        continue;
+      }
+    }
+    i++;
+  }
+  return count > 0 ? count : null;
+}
+
+/** Ensure an image file name has an extension. */
+export function ensureImageFileName(imageId: string, ext: string): string {
+  return /\.[a-zA-Z0-9]{2,5}$/.test(imageId) ? imageId : `${imageId}.${ext}`;
+}
+
+/**
+ * Rewrite markdown image links that reference OCR image ids to point at
+ * `images/<fileName>`. Links whose URL matches an image id (exactly or as a
+ * path suffix) are rewritten; all other links are left untouched.
+ */
+export function rewriteImageLinks(
+  markdown: string,
+  images: ExtractedImage[],
+): string {
+  if (!images.length) {
+    return markdown;
+  }
+  return markdown.replace(
+    /!\[([^\]]*)\]\(([^)\s]+)\)/g,
+    (whole, alt: string, url: string) => {
+      const base = url.split("/").pop() ?? url;
+      const hit = images.find(
+        (img) => img.imageId === base || img.imageId === url,
+      );
+      if (!hit) {
+        return whole;
+      }
+      return `![${alt}](images/${hit.fileName})`;
+    },
+  );
+}
+
+/**
+ * Assemble the full document Markdown from OCR pages and extract the images
+ * that should be written to disk.
+ */
+export function assembleMarkdown(
+  pages: OcrPage[],
+  options: { includeImages: boolean; pageSeparator?: string },
+): { markdown: string; images: ExtractedImage[] } {
+  const sorted = [...pages].sort((a, b) => a.index - b.index);
+  const separator = options.pageSeparator ?? "\n\n";
+  const images: ExtractedImage[] = [];
+  const parts: string[] = [];
+  for (const page of sorted) {
+    const md = page.markdown ?? "";
+    if (options.includeImages && page.images) {
+      for (const img of page.images) {
+        if (!img.image_base64) {
+          continue;
+        }
+        const { base64, ext } = splitDataUri(img.image_base64);
+        const fileName = ensureImageFileName(img.image_id, ext);
+        images.push({ fileName, base64, imageId: img.image_id, ext });
+      }
+    }
+    parts.push(rewriteImageLinks(md, images));
+  }
+  return { markdown: parts.join(separator), images };
+}
+
+function yamlEscape(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
+/** Build a YAML frontmatter block with the Zotero item metadata. */
+export function buildFrontmatter(meta: DocumentMeta): string {
+  const lines: string[] = ["---"];
+  if (meta.title) {
+    lines.push(`title: "${yamlEscape(meta.title)}"`);
+  }
+  if (meta.authors) {
+    lines.push(`authors: "${yamlEscape(meta.authors)}"`);
+  }
+  if (meta.date) {
+    lines.push(`date: "${yamlEscape(meta.date)}"`);
+  }
+  if (meta.doi) {
+    lines.push(`doi: "${yamlEscape(meta.doi)}"`);
+  }
+  if (meta.url) {
+    lines.push(`url: "${yamlEscape(meta.url)}"`);
+  }
+  if (meta.sourceFileName) {
+    lines.push(`source_pdf: "${yamlEscape(meta.sourceFileName)}"`);
+  }
+  if (meta.model) {
+    lines.push(`ocr_model: "${yamlEscape(meta.model)}"`);
+  }
+  if (typeof meta.pagesProcessed === "number") {
+    lines.push(`pages_processed: ${meta.pagesProcessed}`);
+  }
+  lines.push(`converted_at: "${new Date().toISOString()}"`);
+  lines.push("---");
+  return lines.join("\n");
+}
