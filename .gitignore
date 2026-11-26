@@ -16,3 +16,6 @@ build
 logs
 # Dev profile
 .dev-profile/
+
+# Built plugin
+*.xpi
