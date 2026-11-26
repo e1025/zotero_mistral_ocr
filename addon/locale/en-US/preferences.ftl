@@ -1,20 +1,28 @@
 pref-title = Mistral OCR
 pref-api-key =
     .label = Mistral API key
+pref-api-key-description = Your key from https://console.mistral.ai. Stored locally in Zotero preferences and only sent to api.mistral.ai.
 pref-model =
     .label = OCR model
+pref-model-description = Model id sent to the OCR API. `mistral-ocr-latest` currently points to OCR 4.1.
 pref-max-pages =
-    .label = Ask before converting more than this many pages
+    .label = Max pages before confirmation
+pref-max-pages-description = If a PDF has more pages than this, a confirmation dialog with the estimated cost is shown first.
 pref-max-file-size =
-    .label = Ask before converting files larger than (MB)
+    .label = Max file size (MB) before confirmation
+pref-max-file-size-description = Files larger than this trigger the confirmation dialog.
 pref-include-images =
-    .label = Extract images into an images folder
+    .label = Extract images
+pref-include-images-description = Save figures to an `md_images/` folder next to the .md and link them relatively.
 pref-exclude-headers-footers =
-    .label = Exclude page headers/footers from the Markdown
+    .label = Exclude page headers/footers
+pref-exclude-headers-footers-description = Running heads, page numbers etc. are removed from the Markdown (moved to separate API fields, not saved).
 pref-table-format =
     .label = Table format
+pref-table-format-description = How tables from the PDF are rendered in the Markdown output.
 pref-table-markdown = Markdown
 pref-table-html = HTML
 pref-pages =
-    .label = Pages to process (optional, e.g. 0-9; empty = all)
+    .label = Pages to process
+pref-pages-description = Only process these pages (0-based). Examples: `0-9` = first ten pages, `0,2,5-7` = a mix of single pages and ranges. Leave empty to process the whole document.
 pref-help = { $name } Build { $version } { $time }

@@ -1,96 +1,157 @@
 <linkset>
   <html:link rel="localization" href="__addonRef__-preferences.ftl" />
 </linkset>
+<html:style>
+  .pref-option { margin-bottom: 6px; } .pref-description { color:
+  var(--in-content-deprecated-color, #666); font-size: 0.9em; margin: 2px 0 0 0;
+  }
+</html:style>
 <groupbox>
   <label><html:h2 data-l10n-id="pref-title"></html:h2></label>
-  <hbox>
-    <html:label
-      for="zotero-prefpane-__addonRef__-apiKey"
-      data-l10n-id="pref-api-key"
-    ></html:label>
-    <html:input
-      type="password"
-      id="zotero-prefpane-__addonRef__-apiKey"
-      preference="apiKey"
-      style="width: 24em"
-    ></html:input>
-  </hbox>
-  <hbox>
-    <html:label
-      for="zotero-prefpane-__addonRef__-model"
-      data-l10n-id="pref-model"
-    ></html:label>
-    <html:input
-      type="text"
-      id="zotero-prefpane-__addonRef__-model"
-      preference="model"
-      style="width: 24em"
-    ></html:input>
-  </hbox>
-  <hbox>
-    <html:label
-      for="zotero-prefpane-__addonRef__-maxPages"
-      data-l10n-id="pref-max-pages"
-    ></html:label>
-    <html:input
-      type="number"
-      id="zotero-prefpane-__addonRef__-maxPages"
-      preference="maxPages"
-      min="1"
-      style="width: 6em"
-    ></html:input>
-  </hbox>
-  <hbox>
-    <html:label
-      for="zotero-prefpane-__addonRef__-maxFileSizeMB"
-      data-l10n-id="pref-max-file-size"
-    ></html:label>
-    <html:input
-      type="number"
-      id="zotero-prefpane-__addonRef__-maxFileSizeMB"
-      preference="maxFileSizeMB"
-      min="1"
-      style="width: 6em"
-    ></html:input>
-  </hbox>
-  <checkbox
-    id="zotero-prefpane-__addonRef__-includeImages"
-    preference="includeImages"
-    data-l10n-id="pref-include-images"
-  />
-  <checkbox
-    id="zotero-prefpane-__addonRef__-excludeHeadersFooters"
-    preference="excludeHeadersFooters"
-    data-l10n-id="pref-exclude-headers-footers"
-  />
-  <hbox>
-    <html:label
-      for="zotero-prefpane-__addonRef__-tableFormat"
-      data-l10n-id="pref-table-format"
-    ></html:label>
-    <menulist
-      id="zotero-prefpane-__addonRef__-tableFormat"
-      preference="tableFormat"
-    >
-      <menupopup>
-        <menuitem value="markdown" data-l10n-id="pref-table-markdown" />
-        <menuitem value="html" data-l10n-id="pref-table-html" />
-      </menupopup>
-    </menulist>
-  </hbox>
-  <hbox>
-    <html:label
-      for="zotero-prefpane-__addonRef__-pages"
-      data-l10n-id="pref-pages"
-    ></html:label>
-    <html:input
-      type="text"
-      id="zotero-prefpane-__addonRef__-pages"
-      preference="pages"
-      placeholder="0-9"
-      style="width: 10em"
-    ></html:input>
-  </hbox>
+
+  <vbox class="pref-option">
+    <hbox>
+      <html:label
+        for="zotero-prefpane-__addonRef__-apiKey"
+        data-l10n-id="pref-api-key"
+      ></html:label>
+      <html:input
+        type="password"
+        id="zotero-prefpane-__addonRef__-apiKey"
+        preference="apiKey"
+        style="width: 24em"
+      ></html:input>
+    </hbox>
+    <html:p
+      class="pref-description"
+      data-l10n-id="pref-api-key-description"
+    ></html:p>
+  </vbox>
+
+  <vbox class="pref-option">
+    <hbox>
+      <html:label
+        for="zotero-prefpane-__addonRef__-model"
+        data-l10n-id="pref-model"
+      ></html:label>
+      <html:input
+        type="text"
+        id="zotero-prefpane-__addonRef__-model"
+        preference="model"
+        style="width: 24em"
+      ></html:input>
+    </hbox>
+    <html:p
+      class="pref-description"
+      data-l10n-id="pref-model-description"
+    ></html:p>
+  </vbox>
+
+  <vbox class="pref-option">
+    <hbox>
+      <html:label
+        for="zotero-prefpane-__addonRef__-maxPages"
+        data-l10n-id="pref-max-pages"
+      ></html:label>
+      <html:input
+        type="number"
+        id="zotero-prefpane-__addonRef__-maxPages"
+        preference="maxPages"
+        min="1"
+        style="width: 6em"
+      ></html:input>
+    </hbox>
+    <html:p
+      class="pref-description"
+      data-l10n-id="pref-max-pages-description"
+    ></html:p>
+  </vbox>
+
+  <vbox class="pref-option">
+    <hbox>
+      <html:label
+        for="zotero-prefpane-__addonRef__-maxFileSizeMB"
+        data-l10n-id="pref-max-file-size"
+      ></html:label>
+      <html:input
+        type="number"
+        id="zotero-prefpane-__addonRef__-maxFileSizeMB"
+        preference="maxFileSizeMB"
+        min="1"
+        style="width: 6em"
+      ></html:input>
+    </hbox>
+    <html:p
+      class="pref-description"
+      data-l10n-id="pref-max-file-size-description"
+    ></html:p>
+  </vbox>
+
+  <vbox class="pref-option">
+    <checkbox
+      id="zotero-prefpane-__addonRef__-includeImages"
+      preference="includeImages"
+      data-l10n-id="pref-include-images"
+    />
+    <html:p
+      class="pref-description"
+      data-l10n-id="pref-include-images-description"
+    ></html:p>
+  </vbox>
+
+  <vbox class="pref-option">
+    <checkbox
+      id="zotero-prefpane-__addonRef__-excludeHeadersFooters"
+      preference="excludeHeadersFooters"
+      data-l10n-id="pref-exclude-headers-footers"
+    />
+    <html:p
+      class="pref-description"
+      data-l10n-id="pref-exclude-headers-footers-description"
+    ></html:p>
+  </vbox>
+
+  <vbox class="pref-option">
+    <hbox>
+      <html:label
+        for="zotero-prefpane-__addonRef__-tableFormat"
+        data-l10n-id="pref-table-format"
+      ></html:label>
+      <menulist
+        id="zotero-prefpane-__addonRef__-tableFormat"
+        preference="tableFormat"
+      >
+        <menupopup>
+          <menuitem value="markdown" data-l10n-id="pref-table-markdown" />
+          <menuitem value="html" data-l10n-id="pref-table-html" />
+        </menupopup>
+      </menulist>
+    </hbox>
+    <html:p
+      class="pref-description"
+      data-l10n-id="pref-table-format-description"
+    ></html:p>
+  </vbox>
+
+  <vbox class="pref-option">
+    <hbox>
+      <html:label
+        for="zotero-prefpane-__addonRef__-pages"
+        data-l10n-id="pref-pages"
+      ></html:label>
+      <html:input
+        type="text"
+        id="zotero-prefpane-__addonRef__-pages"
+        preference="pages"
+        placeholder="0-9"
+        style="width: 10em"
+      ></html:input>
+    </hbox>
+    <html:p
+      class="pref-description"
+      data-l10n-id="pref-pages-description"
+    ></html:p>
+  </vbox>
 </groupbox>
 <vbox>
   <html:label
