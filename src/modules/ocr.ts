@@ -34,23 +34,20 @@ function apiKey(): string {
  * Fallback fetcher for sandboxes without global fetch: routes the SDK's
  * Request objects through Zotero.HTTP (which handles retries/redirects).
  */
-const zoteroFetcher: Fetcher = async (input, init = {}) => {
-  const url =
-    typeof input === "string"
-      ? input
-      : input instanceof URL
-        ? input.href
-        : input.url;
-  const method =
-    init.method ??
-    (typeof input === "object" && "method" in input ? input.method : "GET");
+const zoteroFetcher: Fetcher = async (input, init) => {
+  // The SDK calls fetcher(req) with a single Request argument (init is
+  // undefined), so read url/method/headers/body from the Request itself.
+  const req =
+    input && typeof (input as Request).arrayBuffer === "function"
+      ? (input as Request)
+      : new Request(input as RequestInfo, init);
+  const url = req.url;
+  const method = req.method;
   const headers: Record<string, string> = {};
-  new Headers(init.headers).forEach((value, key) => {
+  req.headers.forEach((value, key) => {
     headers[key] = value;
   });
-  const buf = init.body
-    ? new Uint8Array(await new Response(init.body).arrayBuffer())
-    : undefined;
+  const buf = new Uint8Array(await req.arrayBuffer());
   const xhr = await Zotero.HTTP.request(method, url, {
     headers,
     body: buf && buf.length ? buf : undefined,
@@ -80,14 +77,25 @@ function makeClients(): { ocr: Ocr; files: Files } {
     apiKey: apiKey(),
     timeoutMs: 0, // no client-side timeout; OCR can run for minutes
   };
-  if (typeof fetch !== "function" || typeof Request !== "function") {
+  if (
+    typeof fetch !== "function" ||
+    typeof Request !== "function" ||
+    (globalThis as any).__forceZoteroFetcher
+  ) {
     options.httpClient = new HTTPClient({ fetcher: zoteroFetcher });
   }
   return { ocr: new Ocr(options), files: new Files(options) };
 }
 
-/** Read a local file as bytes. */
+/** Read a local file as bytes, binary-safe. */
 async function readFileBytes(path: string): Promise<Uint8Array> {
+  // Prefer the binary-string API: getContentsAsync may decode the file as
+  // text, which corrupts PDFs (observed in the Zotero sandbox: the server
+  // received a truncated document and returned empty markdown).
+  const file = Zotero.File as any;
+  if (typeof file.getBinaryContentsAsync === "function") {
+    return binaryStringToBytes(await file.getBinaryContentsAsync(path));
+  }
   const contents = await Zotero.File.getContentsAsync(path);
   if (typeof contents === "string") {
     return binaryStringToBytes(contents);
@@ -148,6 +156,23 @@ function toOcrResponse(response: {
       })),
     })),
   };
+}
+
+/** Synchronously write a binary string (one char per byte) to a file. */
+function writeBinaryFile(path: string, binary: string): void {
+  const file = Zotero.File.pathToFile(path);
+  const ostream = Cc[
+    "@mozilla.org/network/file-output-stream;1"
+  ].createInstance(Ci.nsIFileOutputStream);
+  // PR_WRONLY | PR_CREATE_FILE | PR_TRUNCATE
+  ostream.init(file, 0x02 | 0x08 | 0x20, 0o644, 0);
+  const bos = Cc["@mozilla.org/binaryoutputstream;1"].createInstance(
+    Ci.nsIBinaryOutputStream,
+  );
+  bos.setOutputStream(ostream);
+  bos.writeBytes(binary, binary.length);
+  bos.close();
+  ostream.close();
 }
 
 interface ConvertResult {
@@ -302,12 +327,30 @@ export async function convertAttachment(
     if (!dirFile.exists()) {
       dirFile.create(Components.interfaces.nsIFile.DIRECTORY_TYPE ?? 1, 0o755);
     }
+    // putContentsAsync(ArrayBuffer) fails in the plugin sandbox
+    // (nsIAsyncStreamCopier2.init). Write binary via IOUtils if available,
+    // else via a raw nsIBinaryOutputStream.
+    let IOUtils: any = null;
+    for (const mod of [
+      "resource://gre/modules/IOUtils.sys.mjs",
+      "resource://gre/modules/IOUtils.jsm",
+    ]) {
+      try {
+        IOUtils = (ChromeUtils.importESModule(mod) as any).IOUtils;
+        break;
+      } catch {
+        // try next module path
+      }
+    }
     for (const img of images) {
-      const bytes = base64ToBytes(img.base64);
-      await Zotero.File.putContentsAsync(
-        `${imagesDir}/${img.fileName}`,
-        bytes.buffer as ArrayBuffer,
-      );
+      const imgPath = `${imagesDir}/${img.fileName}`;
+      if (IOUtils) {
+        await IOUtils.writeAtomic(imgPath, base64ToBytes(img.base64), {
+          tmpPath: `${imgPath}.tmp`,
+        });
+      } else {
+        writeBinaryFile(imgPath, atob(img.base64));
+      }
       imageCount++;
     }
   }
@@ -336,6 +379,34 @@ export async function convertAttachment(
       response.usage_info?.pages_processed ?? response.pages.length,
     attachmentItemID: mdItem.id,
   };
+}
+
+/** Debug helper: run a raw SDK OCR call and describe the response shape. */
+export async function debugRawOcr(filePath: string): Promise<string> {
+  const { ocr } = makeClients();
+  const bytes = await readFileBytes(filePath);
+  const dataUri = `data:application/pdf;base64,${bytesToBase64(bytes)}`;
+  const resp = await ocr.process({
+    model: getPref("model") || "mistral-ocr-latest",
+    document: {
+      type: "document_url",
+      documentUrl: dataUri,
+      documentName: filePath.split("/").pop()!,
+    },
+    includeImageBase64: true,
+    extractHeader: true,
+    extractFooter: true,
+  });
+  const p0 = resp.pages?.[0] as any;
+  return JSON.stringify({
+    model: resp.model,
+    usageInfo: resp.usageInfo,
+    pageCount: resp.pages?.length,
+    page0Keys: p0 ? Object.keys(p0) : null,
+    page0MarkdownLen: p0?.markdown?.length ?? null,
+    page0MarkdownHead: p0?.markdown?.slice(0, 200) ?? null,
+    page0Images: p0?.images?.map((i: any) => Object.keys(i)),
+  });
 }
 
 /** Convert every given PDF attachment, showing progress and alerting on errors. */

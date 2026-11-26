@@ -98,7 +98,13 @@ globalThis.Zotero = {
       } catch {
         // not JSON; response stays null and responseText carries the body
       }
-      return { status: res.status, response, responseText: text };
+      return {
+        status: res.status,
+        response,
+        responseText: text,
+        getAllResponseHeaders: () =>
+          "content-type: application/json\r\ncontent-length: " + text.length,
+      };
     },
   },
   File: {
@@ -134,6 +140,34 @@ globalThis.Zotero = {
   debug: () => {},
 };
 globalThis.ztoolkit = { log: (...a) => console.log("[ztoolkit]", ...a) };
+globalThis.ChromeUtils = {
+  importESModule: () => ({
+    IOUtils: {
+      writeAtomic: async (p, data) => {
+        fs.writeFileSync(p, Buffer.from(data));
+      },
+    },
+  }),
+};
+globalThis.Cc = new Proxy(
+  {},
+  {
+    get: () => () => ({
+      createInstance: () => ({
+        init: () => {},
+        setOutputStream: () => {},
+        writeBytes: () => {},
+        close: () => {},
+      }),
+    }),
+  },
+);
+globalThis.Ci = new Proxy({}, { get: () => ({}) });
+// Set FORCE_ZOTERO_FETCHER=1 to exercise the plugin's Zotero.HTTP-based
+// fetcher path (the one used inside the Zotero sandbox) under Node.
+if (process.env.FORCE_ZOTERO_FETCHER === "1") {
+  globalThis.__forceZoteroFetcher = true;
+}
 globalThis.addon = { data: { config: { addonName: "Mistral OCR" } } };
 globalThis.Components = { interfaces: { nsIFile: { DIRECTORY_TYPE: 1 } } };
 

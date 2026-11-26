@@ -101,13 +101,26 @@ describe("e2e: mistral OCR conversion", function () {
     assert.include(md, 'title: "E2E Test Paper"');
     assert.include(md, "Lovelace");
     assert.include(md, "ocr_model:");
-    assert.isAbove(md.length, 200, "markdown body should not be empty");
+    // The body (after the frontmatter) must contain real OCR content.
+    const body = md.split(/^---$/m)[2] ?? "";
+    assert.isAbove(
+      body.trim().length,
+      1000,
+      "markdown body should contain OCR content, got only frontmatter",
+    );
     if (!useRealPdf) {
-      assert.match(md, /Hello Mistral OCR/i);
+      assert.match(body, /Hello Mistral OCR/i);
       assert.strictEqual(result.pagesProcessed, 1);
     } else {
       assert.isAtLeast(result.pagesProcessed, 1);
-      assert.match(md, /limit cycles/i);
+      assert.match(body, /limit cycles/i);
+    }
+    if (result.imageCount > 0) {
+      const imagesDir = result.mdPath.replace(/\.md$/, "_images");
+      assert.isTrue(
+        Zotero.File.pathToFile(imagesDir).exists(),
+        `expected ${imagesDir} to exist`,
+      );
     }
 
     // A linked child attachment was registered in Zotero.
