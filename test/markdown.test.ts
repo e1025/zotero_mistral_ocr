@@ -100,6 +100,74 @@ describe("markdown utils", function () {
     assert.strictEqual(images[0].base64, "QUJD");
   });
 
+  it("matches images to markdown links by order when image_id is absent", function () {
+    const pages: OcrPage[] = [
+      {
+        index: 0,
+        markdown: "a ![first](img-0.jpeg) b ![second](img-1.jpeg)",
+        images: [
+          { image_base64: "data:image/jpeg;base64,QUJD" },
+          { image_base64: "data:image/jpeg;base64,REVG" },
+        ],
+      },
+    ];
+    const { markdown, images } = assembleMarkdown(pages, {
+      includeImages: true,
+    });
+    assert.strictEqual(
+      markdown,
+      "a ![first](images/img-0.jpeg) b ![second](images/img-1.jpeg)",
+    );
+    assert.deepStrictEqual(
+      images.map((i) => [i.fileName, i.base64]),
+      [
+        ["img-0.jpeg", "QUJD"],
+        ["img-1.jpeg", "REVG"],
+      ],
+    );
+  });
+
+  it("handles images given as a map of image_id to base64", function () {
+    const pages: OcrPage[] = [
+      {
+        index: 0,
+        markdown: "x ![fig](fig-9.png)",
+        images: { "fig-9.png": "data:image/png;base64,QUJD" },
+      },
+    ];
+    const { markdown, images } = assembleMarkdown(pages, {
+      includeImages: true,
+    });
+    assert.strictEqual(markdown, "x ![fig](images/fig-9.png)");
+    assert.strictEqual(images[0].fileName, "fig-9.png");
+  });
+
+  it("avoids file name collisions across pages", function () {
+    const pages: OcrPage[] = [
+      {
+        index: 0,
+        markdown: "![a](img-0.jpeg)",
+        images: [{ image_base64: "data:image/jpeg;base64,QUJD" }],
+      },
+      {
+        index: 1,
+        markdown: "![b](img-0.jpeg)",
+        images: [{ image_base64: "data:image/jpeg;base64,REVG" }],
+      },
+    ];
+    const { markdown, images } = assembleMarkdown(pages, {
+      includeImages: true,
+    });
+    assert.strictEqual(
+      markdown,
+      "![a](images/img-0.jpeg)\n\n![b](images/p1-img-0.jpeg)",
+    );
+    assert.deepStrictEqual(
+      images.map((i) => i.fileName),
+      ["img-0.jpeg", "p1-img-0.jpeg"],
+    );
+  });
+
   it("drops images when includeImages is false but keeps text", function () {
     const pages: OcrPage[] = [
       {

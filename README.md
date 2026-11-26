@@ -34,22 +34,23 @@ Zotero → Settings → Mistral OCR and paste your API key from
 
 ## Preferences
 
-| Preference | Default | Description |
-|---|---|---|
-| `apiKey` | — | Mistral API key (stored in Zotero prefs) |
-| `model` | `mistral-ocr-latest` | OCR model id |
-| `maxPages` | 50 | Confirm before converting more pages |
-| `maxFileSizeMB` | 100 | Confirm before converting larger files |
-| `includeImages` | true | Extract figures into an images folder |
-| `tableFormat` | `markdown` | `markdown` or `html` tables |
-| `pages` | empty | Optional 0-based page selection, e.g. `0-9` |
+| Preference      | Default              | Description                                 |
+| --------------- | -------------------- | ------------------------------------------- |
+| `apiKey`        | —                    | Mistral API key (stored in Zotero prefs)    |
+| `model`         | `mistral-ocr-latest` | OCR model id                                |
+| `maxPages`      | 50                   | Confirm before converting more pages        |
+| `maxFileSizeMB` | 100                  | Confirm before converting larger files      |
+| `includeImages` | true                 | Extract figures into an images folder       |
+| `tableFormat`   | `markdown`           | `markdown` or `html` tables                 |
+| `pages`         | empty                | Optional 0-based page selection, e.g. `0-9` |
 
 ## Development
 
 Built on [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template)
 (TypeScript + `zotero-plugin-scaffold` + `zotero-plugin-toolkit`).
 
-Requirements: Node.js >= 20.12, npm.
+Requirements: npm. The npm scripts preload `scripts/node18-compat/`, so the
+installed Node 18 works too; on Node >= 20.12 that preload is a no-op.
 
 ```bash
 npm install
@@ -57,17 +58,32 @@ npm install
 # ZOTERO_PLUGIN_PROFILE_PATH to a dedicated dev profile
 npm start          # serve with hot reload against the dev profile
 npm run build      # production build -> .scaffold/build/mistral-ocr.xpi
-npm test           # run tests inside Zotero (needs a display)
+npm test           # run tests inside Zotero (needs a display; closes Zotero when done)
 npm run release    # bump version, tag, publish GitHub release (update.json)
 ```
 
+Test the real Mistral OCR path without starting Zotero (runs the plugin's
+`src/modules/ocr.ts` under Node against stubs; output goes to
+`.scaffold/ocr-out/`):
+
+```bash
+# key from MISTRAL_API_KEY or .scaffold/e2e-api-key.txt (gitignored — never commit it)
+npm run ocr -- "path/to/paper.pdf"
+```
+
 Pure-function tests (markdown assembly, multipart body, base64, page-count
-heuristic) can also run under plain Node:
+heuristic, image-link rewriting) run under plain Node:
 
 ```bash
 ./node_modules/.bin/esbuild test/markdown.test.ts --bundle --platform=node \
   --format=cjs --outfile=.scaffold/markdown.test.cjs && node test/run-node.cjs
 ```
+
+`npm test` also runs an end-to-end test inside Zotero
+(`test/e2e.ocr.test.ts`): it converts the PDF in the repo root via the live
+API and checks the generated `.md` + child attachment. It needs the API key
+in `.scaffold/e2e-api-key.txt` (mode 0600, gitignored) and skips otherwise.
+**Never commit the key — rotate it at console.mistral.ai if it was shared.**
 
 ## How it works
 

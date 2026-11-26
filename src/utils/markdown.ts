@@ -5,7 +5,9 @@
  */
 
 export interface OcrImage {
-  image_id: string;
+  /** May be absent in newer OCR responses — then images are matched to
+   * markdown references by order of appearance. */
+  image_id?: string;
   image_base64?: string | null;
   top_left_x?: number;
   top_left_y?: number;
@@ -16,7 +18,7 @@ export interface OcrImage {
 export interface OcrPage {
   index: number;
   markdown: string;
-  images?: OcrImage[] | null;
+  images?: OcrImage[] | Record<string, string> | null;
   dimensions?: { dpi: number; height: number; width: number } | null;
   blocks?: unknown[] | null;
   header?: string | null;
@@ -239,6 +241,10 @@ export function rewriteImageLinks(
 /**
  * Assemble the full document Markdown from OCR pages and extract the images
  * that should be written to disk.
+ *
+ * Image matching: each `pages[].images` entry is matched to the image link
+ * in the page markdown (`![alt](img-0.jpeg)`) — by `image_id` when present,
+ * otherwise by order of appearance (newer OCR responses omit `image_id`).
  */
 export function assembleMarkdown(
   pages: OcrPage[],
@@ -247,20 +253,44 @@ export function assembleMarkdown(
   const sorted = [...pages].sort((a, b) => a.index - b.index);
   const separator = options.pageSeparator ?? "\n\n";
   const images: ExtractedImage[] = [];
+  const usedFileNames = new Set<string>();
   const parts: string[] = [];
   for (const page of sorted) {
     const md = page.markdown ?? "";
+    const pageImages: ExtractedImage[] = [];
     if (options.includeImages && page.images) {
-      for (const img of page.images) {
+      // `images` may be an array of entries or a map of image_id -> base64.
+      const entries: OcrImage[] = Array.isArray(page.images)
+        ? page.images
+        : Object.entries(page.images).map(([id, b64]) => ({
+            image_id: id,
+            image_base64: b64 as string,
+          }));
+      // Image link targets in this page's markdown, in order of appearance.
+      const refs = [...md.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)].map(
+        (m) => m[1],
+      );
+      entries.forEach((img, i) => {
         if (!img.image_base64) {
-          continue;
+          return;
         }
         const { base64, ext } = splitDataUri(img.image_base64);
-        const fileName = ensureImageFileName(img.image_id, ext);
-        images.push({ fileName, base64, imageId: img.image_id, ext });
-      }
+        const refId = img.image_id ?? refs[i];
+        let fileName = ensureImageFileName(refId ?? `img-${i}`, ext);
+        if (usedFileNames.has(fileName)) {
+          fileName = `p${page.index}-${fileName}`;
+        }
+        usedFileNames.add(fileName);
+        pageImages.push({
+          fileName,
+          base64,
+          imageId: refId ?? fileName,
+          ext,
+        });
+      });
     }
-    parts.push(rewriteImageLinks(md, images));
+    images.push(...pageImages);
+    parts.push(rewriteImageLinks(md, pageImages));
   }
   return { markdown: parts.join(separator), images };
 }

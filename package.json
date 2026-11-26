@@ -21,12 +21,13 @@
   "homepage": "https://github.com/diode/zotero_ocr#readme",
   "license": "AGPL-3.0-or-later",
   "scripts": {
-    "start": "zotero-plugin serve",
-    "build": "zotero-plugin build && tsc --noEmit",
-    "lint:check": "prettier --check . && eslint .",
-    "lint:fix": "prettier --write . && eslint . --fix",
-    "release": "zotero-plugin release",
-    "test": "zotero-plugin test",
+    "start": "node --import ./scripts/node18-compat/register.mjs node_modules/zotero-plugin-scaffold/bin/zotero-plugin.mjs serve",
+    "build": "node --import ./scripts/node18-compat/register.mjs node_modules/zotero-plugin-scaffold/bin/zotero-plugin.mjs build && tsc --noEmit",
+    "lint:check": "prettier --check . && node --import ./scripts/node18-compat/register.mjs node_modules/eslint/bin/eslint.js .",
+    "lint:fix": "prettier --write . && node --import ./scripts/node18-compat/register.mjs node_modules/eslint/bin/eslint.js . --fix",
+    "release": "node --import ./scripts/node18-compat/register.mjs node_modules/zotero-plugin-scaffold/bin/zotero-plugin.mjs release",
+    "test": "node --import ./scripts/node18-compat/register.mjs node_modules/zotero-plugin-scaffold/bin/zotero-plugin.mjs test",
+    "ocr": "node scripts/ocr-node.mjs",
     "update-deps": "npm update --save"
   },
   "dependencies": {

@@ -5,6 +5,7 @@ import {
   binaryStringToBytes,
   buildFrontmatter,
   buildMultipartBody,
+  bytesToBase64,
   countPdfPages,
   OcrResponse,
   validatePagesPref,
@@ -206,9 +207,12 @@ export async function convertAttachment(
   let document: Record<string, unknown>;
   let uploadedFileId: string | null = null;
   if (nsFile.fileSize <= INLINE_MAX_BYTES) {
+    // Inline as a base64 data URI (Zotero.File.generateDataURI turned async
+    // in Zotero 8, so build it from the raw bytes ourselves).
+    const dataUri = `data:application/pdf;base64,${bytesToBase64(await readFileBytes(filePath))}`;
     document = {
       type: "document_url",
-      document_url: Zotero.File.generateDataURI(filePath, "application/pdf"),
+      document_url: dataUri,
       document_name: fileName,
     };
   } else {
@@ -292,6 +296,9 @@ export async function convertAttachment(
     title: `${baseName}.md`,
     contentType: "text/markdown",
   });
+  // linkFromFile may not persist an explicit contentType for .md; set it.
+  mdItem.setField("contentType", "text/markdown");
+  await mdItem.saveTx();
 
   progress?.("Done", 100);
   return {
