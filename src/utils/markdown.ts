@@ -220,6 +220,7 @@ export function ensureImageFileName(imageId: string, ext: string): string {
 export function rewriteImageLinks(
   markdown: string,
   images: ExtractedImage[],
+  imagesDir = "images",
 ): string {
   if (!images.length) {
     return markdown;
@@ -234,7 +235,7 @@ export function rewriteImageLinks(
       if (!hit) {
         return whole;
       }
-      return `![${alt}](images/${hit.fileName})`;
+      return `![${alt}](${imagesDir}/${hit.fileName})`;
     },
   );
 }
@@ -249,8 +250,13 @@ export function rewriteImageLinks(
  */
 export function assembleMarkdown(
   pages: OcrPage[],
-  options: { includeImages: boolean; pageSeparator?: string },
+  options: {
+    includeImages: boolean;
+    pageSeparator?: string;
+    imagesDir?: string;
+  },
 ): { markdown: string; images: ExtractedImage[] } {
+  const imagesDir = options.imagesDir ?? "images";
   const sorted = [...pages].sort((a, b) => a.index - b.index);
   const separator = options.pageSeparator ?? "\n\n";
   const images: ExtractedImage[] = [];
@@ -291,7 +297,7 @@ export function assembleMarkdown(
       });
     }
     images.push(...pageImages);
-    parts.push(rewriteImageLinks(md, pageImages));
+    parts.push(rewriteImageLinks(md, pageImages, imagesDir));
   }
   return { markdown: parts.join(separator), images };
 }

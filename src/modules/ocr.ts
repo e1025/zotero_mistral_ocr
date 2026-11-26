@@ -290,8 +290,10 @@ export async function convertAttachment(
   }
 
   progress?.("Assembling Markdown…", 80);
+  const imagesDirName = `${baseName}_images`;
   const { markdown, images } = assembleMarkdown(response.pages, {
     includeImages,
+    imagesDir: imagesDirName,
   });
 
   const rawParentID = attachment.parentItemID;
@@ -322,7 +324,7 @@ export async function convertAttachment(
 
   let imageCount = 0;
   if (images.length) {
-    const imagesDir = `${parentDir}/${baseName}_images`;
+    const imagesDir = `${parentDir}/${imagesDirName}`;
     const dirFile = Zotero.File.pathToFile(imagesDir);
     if (!dirFile.exists()) {
       dirFile.create(Components.interfaces.nsIFile.DIRECTORY_TYPE ?? 1, 0o755);

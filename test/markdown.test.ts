@@ -142,6 +142,22 @@ describe("markdown utils", function () {
     assert.strictEqual(images[0].fileName, "fig-9.png");
   });
 
+  it("uses a custom images directory in rewritten links", function () {
+    const pages: OcrPage[] = [
+      {
+        index: 0,
+        markdown: "![fig](img-0.jpeg)",
+        images: [{ image_base64: "data:image/jpeg;base64,QUJD" }],
+      },
+    ];
+    const { markdown, images } = assembleMarkdown(pages, {
+      includeImages: true,
+      imagesDir: "paper_images",
+    });
+    assert.strictEqual(markdown, "![fig](paper_images/img-0.jpeg)");
+    assert.strictEqual(images[0].fileName, "img-0.jpeg");
+  });
+
   it("avoids file name collisions across pages", function () {
     const pages: OcrPage[] = [
       {
