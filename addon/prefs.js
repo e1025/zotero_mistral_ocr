@@ -4,6 +4,7 @@ pref("maxPages", 50);
 pref("maxFileSizeMB", 100);
 pref("includeImages", true);
 pref("excludeHeadersFooters", true);
+pref("excludeMetadata", false);
 pref("tableFormat", "markdown");
 pref("tablesToFile", false);
 pref("pages", "");

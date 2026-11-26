@@ -8,6 +8,8 @@ export type FluentMessageId =
   | 'pref-api-key-description'
   | 'pref-exclude-headers-footers'
   | 'pref-exclude-headers-footers-description'
+  | 'pref-exclude-metadata'
+  | 'pref-exclude-metadata-description'
   | 'pref-help'
   | 'pref-include-images'
   | 'pref-include-images-description'

@@ -13,6 +13,7 @@ declare namespace _ZoteroTypes {
       "maxFileSizeMB": number;
       "includeImages": boolean;
       "excludeHeadersFooters": boolean;
+      "excludeMetadata": boolean;
       "tableFormat": string;
       "tablesToFile": boolean;
       "pages": string;

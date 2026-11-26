@@ -73,6 +73,7 @@ const prefs = {
   maxFileSizeMB: 100,
   includeImages: true,
   excludeHeadersFooters: true,
+  excludeMetadata: process.env.EXCLUDE_METADATA === "1",
   tableFormat: "markdown",
   tablesToFile: process.env.TABLES_TO_FILE === "1",
   pages: "",

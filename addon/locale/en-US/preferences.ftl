@@ -22,6 +22,9 @@ pref-table-format =
 pref-table-format-description = How tables from the PDF are rendered in the Markdown output.
 pref-table-markdown = Markdown
 pref-table-html = HTML
+pref-exclude-metadata =
+    .label = Exclude metadata frontmatter
+pref-exclude-metadata-description = Do not prepend the YAML metadata block (title, authors, DOI, source PDF, model, …) to the .md — the file starts directly with the OCR content.
 pref-tables-to-file =
     .label = Tables to a separate file
 pref-tables-to-file-description = Write extracted tables to an `md_tables/` folder next to the .md and link to them, instead of inlining them in the Markdown. Off (default) = tables are included directly in the .md.

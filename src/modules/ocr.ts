@@ -335,7 +335,11 @@ export async function convertAttachment(
   });
 
   const mdPath = `${parentDir}/${baseName}.md`;
-  await Zotero.File.putContentsAsync(mdPath, `${frontmatter}\n\n${markdown}\n`);
+  const excludeMetadata = getPref("excludeMetadata");
+  const mdContent = excludeMetadata
+    ? `${markdown}\n`
+    : `${frontmatter}\n\n${markdown}\n`;
+  await Zotero.File.putContentsAsync(mdPath, mdContent);
 
   let imageCount = 0;
   if (images.length) {
