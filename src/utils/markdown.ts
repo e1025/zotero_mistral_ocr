@@ -16,6 +16,12 @@ export interface OcrImage {
   bottom_right_y?: number;
 }
 
+export interface OcrTable {
+  id?: string;
+  content?: string | null;
+  format?: string;
+}
+
 export interface OcrPage {
   index: number;
   markdown: string;
@@ -24,7 +30,7 @@ export interface OcrPage {
   blocks?: unknown[] | null;
   header?: string | null;
   footer?: string | null;
-  tables?: unknown[] | null;
+  tables?: OcrTable[] | null;
 }
 
 export interface OcrResponse {
@@ -263,7 +269,28 @@ export function assembleMarkdown(
   const usedFileNames = new Set<string>();
   const parts: string[] = [];
   for (const page of sorted) {
-    const md = page.markdown ?? "";
+    let md = page.markdown ?? "";
+    // Inline extracted tables directly into the markdown: replace the
+    // table-id placeholder when the markdown references it, otherwise
+    // append the table content at the end of the page. Tables are never
+    // written to separate files.
+    for (const table of page.tables ?? []) {
+      const content = table.content ?? "";
+      if (!content) {
+        continue;
+      }
+      const id = table.id ?? "";
+      if (id && md.includes(id)) {
+        // The page markdown holds a placeholder link like [tbl-0.md](tbl-0.md)
+        // — replace the whole link with the table content, then any remaining
+        // bare id occurrences.
+        md = md.split(`[${id}](${id})`).join(content);
+        md = md.split(`![${id}](${id})`).join(content);
+        md = md.split(id).join(content);
+      } else {
+        md = `${md}\n\n${content}`;
+      }
+    }
     const pageImages: ExtractedImage[] = [];
     if (options.includeImages && page.images) {
       // `images` may be an array of entries or a map of image_id -> base64.

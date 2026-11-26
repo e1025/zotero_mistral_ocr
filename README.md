@@ -95,7 +95,8 @@ PDF attachment (getFilePathAsync)
     > 15 MB: files.upload (purpose=ocr) → file_id → ocr.process → files.delete
   → ocr.process({ model, document, includeImageBase64, tableFormat, extractHeader,
                    extractFooter, pages? }) via the @mistralai/mistralai SDK
-  → assemble pages[].markdown + frontmatter, extract pages[].images[]
+  → assemble pages[].markdown + frontmatter; inline pages[].tables[] into the
+    markdown (placeholder links replaced), extract pages[].images[]
   → write <pdf>.md and md_images/ next to the PDF
   → Zotero.Attachments.linkFromFile() as child attachment
 ```

@@ -138,6 +138,11 @@ function toOcrResponse(response: {
     index: number;
     markdown: string;
     images?: Array<{ id?: string; imageBase64?: string | null }> | null;
+    tables?: Array<{
+      id?: string;
+      content?: string | null;
+      format?: string;
+    }> | null;
   }> | null;
   usageInfo?: { pagesProcessed?: number; docSizeBytes?: number | null };
 }): OcrResponse {
@@ -153,6 +158,11 @@ function toOcrResponse(response: {
       images: (p.images ?? []).map((i) => ({
         id: i.id,
         image_base64: i.imageBase64 ?? null,
+      })),
+      tables: (p.tables ?? []).map((t) => ({
+        id: t.id,
+        content: t.content,
+        format: t.format,
       })),
     })),
   };

@@ -184,6 +184,63 @@ describe("markdown utils", function () {
     );
   });
 
+  it("inlines tables referenced by a placeholder link directly into the markdown", function () {
+    const tableContent = "| a | b |\n| --- | --- |\n| 1 | 2 |";
+    const pages: OcrPage[] = [
+      {
+        index: 0,
+        markdown: "before [tbl-0.md](tbl-0.md) after",
+        tables: [{ id: "tbl-0.md", content: tableContent, format: "markdown" }],
+      },
+    ];
+    const { markdown } = assembleMarkdown(pages, { includeImages: false });
+    assert.strictEqual(markdown, `before ${tableContent} after`);
+    assert.notInclude(markdown, "tbl-0.md");
+  });
+
+  it("inlines tables referenced by a bare id directly into the markdown", function () {
+    const pages: OcrPage[] = [
+      {
+        index: 0,
+        markdown: "before table-0 after",
+        tables: [
+          {
+            id: "table-0",
+            content: "| a | b |\n| --- | --- |\n| 1 | 2 |",
+            format: "markdown",
+          },
+        ],
+      },
+    ];
+    const { markdown } = assembleMarkdown(pages, { includeImages: false });
+    assert.strictEqual(
+      markdown,
+      "before | a | b |\n| --- | --- |\n| 1 | 2 | after",
+    );
+    assert.notInclude(markdown, "table-0");
+  });
+
+  it("appends tables to the page when the markdown has no reference", function () {
+    const pages: OcrPage[] = [
+      {
+        index: 0,
+        markdown: "some text",
+        tables: [
+          {
+            id: "table-1",
+            content: "<table><tr><td>1</td></tr></table>",
+            format: "html",
+          },
+        ],
+      },
+    ];
+    const { markdown } = assembleMarkdown(pages, { includeImages: false });
+    assert.strictEqual(
+      markdown,
+      "some text\n\n<table><tr><td>1</td></tr></table>",
+    );
+  });
+
   it("drops images when includeImages is false but keeps text", function () {
     const pages: OcrPage[] = [
       {

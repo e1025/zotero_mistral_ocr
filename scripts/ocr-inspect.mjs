@@ -26,6 +26,9 @@ const res = await fetch("https://api.mistral.ai/v1/ocr", {
       document_name: path.basename(pdf),
     },
     include_image_base64: true,
+    extract_header: true,
+    extract_footer: true,
+    table_format: "markdown",
     pages,
   }),
 });
@@ -50,6 +53,18 @@ for (const page of body.pages ?? []) {
   const md = page.markdown ?? "";
   const links = md.match(/!\[[^\]]*\]\([^)]*\)/g) ?? [];
   console.log("image links in markdown:", JSON.stringify(links.slice(0, 5)));
+  console.log(
+    "tables:",
+    JSON.stringify(
+      (page.tables ?? []).map((t) => ({
+        id: t.id,
+        format: t.format,
+        contentLen: (t.content ?? "").length,
+        contentHead: (t.content ?? "").slice(0, 150),
+        idInMarkdown: md.includes(String(t.id)),
+      })),
+    ),
+  );
   console.log("markdown head:", JSON.stringify(md.slice(0, 300)));
 }
 console.log("model:", body.model, "usage:", JSON.stringify(body.usage_info));
