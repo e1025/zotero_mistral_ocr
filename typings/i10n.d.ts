@@ -5,6 +5,7 @@
 export type FluentMessageId =
   | 'menuitem-convert-pdf'
   | 'pref-api-key'
+  | 'pref-exclude-headers-footers'
   | 'pref-help'
   | 'pref-include-images'
   | 'pref-max-file-size'

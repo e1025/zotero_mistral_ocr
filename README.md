@@ -34,15 +34,16 @@ Zotero → Settings → Mistral OCR and paste your API key from
 
 ## Preferences
 
-| Preference      | Default              | Description                                 |
-| --------------- | -------------------- | ------------------------------------------- |
-| `apiKey`        | —                    | Mistral API key (stored in Zotero prefs)    |
-| `model`         | `mistral-ocr-latest` | OCR model id                                |
-| `maxPages`      | 50                   | Confirm before converting more pages        |
-| `maxFileSizeMB` | 100                  | Confirm before converting larger files      |
-| `includeImages` | true                 | Extract figures into an images folder       |
-| `tableFormat`   | `markdown`           | `markdown` or `html` tables                 |
-| `pages`         | empty                | Optional 0-based page selection, e.g. `0-9` |
+| Preference              | Default              | Description                                                                       |
+| ----------------------- | -------------------- | --------------------------------------------------------------------------------- |
+| `apiKey`                | —                    | Mistral API key (stored in Zotero prefs)                                          |
+| `model`                 | `mistral-ocr-latest` | OCR model id                                                                      |
+| `maxPages`              | 50                   | Confirm before converting more pages                                              |
+| `maxFileSizeMB`         | 100                  | Confirm before converting larger files                                            |
+| `includeImages`         | true                 | Extract figures into an images folder                                             |
+| `excludeHeadersFooters` | true                 | Pull page headers/footers out of the Markdown (`extract_header`/`extract_footer`) |
+| `tableFormat`           | `markdown`           | `markdown` or `html` tables                                                       |
+| `pages`                 | empty                | Optional 0-based page selection, e.g. `0-9`                                       |
 
 ## Development
 
@@ -91,8 +92,9 @@ in `.scaffold/e2e-api-key.txt` (mode 0600, gitignored) and skips otherwise.
 PDF attachment (getFilePathAsync)
   → guardrails (page count / size vs prefs, confirm dialog)
   → <= 15 MB: document_url = data:application/pdf;base64,...   (single call)
-    > 15 MB: POST /v1/files (multipart, purpose=ocr) → file_id → POST /v1/ocr → DELETE file
-  → POST /v1/ocr { model, document, include_image_base64, table_format, pages? }
+    > 15 MB: files.upload (purpose=ocr) → file_id → ocr.process → files.delete
+  → ocr.process({ model, document, includeImageBase64, tableFormat, extractHeader,
+                   extractFooter, pages? }) via the @mistralai/mistralai SDK
   → assemble pages[].markdown + frontmatter, extract pages[].images[]
   → write <pdf>.md and <pdf>_images/ next to the PDF
   → Zotero.Attachments.linkFromFile() as child attachment

@@ -1,17 +1,22 @@
+// Deep imports: the package root also exports voice-agent code with optional
+// peer deps (@livekit/rtc-node etc.) that we don't want to bundle.
+import { Files } from "@mistralai/mistralai/sdk/files.js";
+import { Ocr } from "@mistralai/mistralai/sdk/ocr.js";
+import { HTTPClient } from "@mistralai/mistralai/lib/http.js";
+import type { Fetcher } from "@mistralai/mistralai/lib/http.js";
+import type { SDKOptions } from "@mistralai/mistralai/lib/config.js";
 import { getPref } from "../utils/prefs";
 import {
   assembleMarkdown,
   base64ToBytes,
   binaryStringToBytes,
   buildFrontmatter,
-  buildMultipartBody,
   bytesToBase64,
   countPdfPages,
   OcrResponse,
   validatePagesPref,
 } from "../utils/markdown";
 
-const API_BASE = "https://api.mistral.ai/v1";
 /** PDFs up to this size are sent inline as a base64 data URI. */
 const INLINE_MAX_BYTES = 15 * 1024 * 1024;
 
@@ -25,108 +30,60 @@ function apiKey(): string {
   return key;
 }
 
-interface HttpResult {
-  status: number;
-  body: any;
-}
-
-/** Raw HTTP request; resolves for any status so we can read error bodies. */
-async function httpRaw(
-  method: string,
-  url: string,
-  options: {
-    body?: string | Uint8Array;
-    headers: Record<string, string>;
-    responseType?: string;
-  },
-): Promise<HttpResult> {
-  let xhr: XMLHttpRequest;
-  try {
-    xhr = await Zotero.HTTP.request(method, url, {
-      body: options.body,
-      headers: {
-        Authorization: `Bearer ${apiKey()}`,
-        ...options.headers,
-      },
-      responseType: options.responseType ?? "json",
-      successCodes: false,
-      timeout: 0, // OCR on large PDFs can take minutes; 0 = no timeout
-      errorDelayMax: 0, // we handle retries/errors ourselves
-    });
-  } catch (e) {
-    throw new Error(`Network error calling ${url}: ${(e as Error).message}`, {
-      cause: e,
-    });
-  }
-  let body: any = xhr.response;
-  if (body == null && xhr.responseText) {
-    try {
-      body = JSON.parse(xhr.responseText);
-    } catch {
-      body = xhr.responseText;
+/**
+ * Fallback fetcher for sandboxes without global fetch: routes the SDK's
+ * Request objects through Zotero.HTTP (which handles retries/redirects).
+ */
+const zoteroFetcher: Fetcher = async (input, init = {}) => {
+  const url =
+    typeof input === "string"
+      ? input
+      : input instanceof URL
+        ? input.href
+        : input.url;
+  const method =
+    init.method ??
+    (typeof input === "object" && "method" in input ? input.method : "GET");
+  const headers: Record<string, string> = {};
+  new Headers(init.headers).forEach((value, key) => {
+    headers[key] = value;
+  });
+  const buf = init.body
+    ? new Uint8Array(await new Response(init.body).arrayBuffer())
+    : undefined;
+  const xhr = await Zotero.HTTP.request(method, url, {
+    headers,
+    body: buf && buf.length ? buf : undefined,
+    successCodes: false,
+    timeout: 0, // OCR on large PDFs can take minutes; 0 = no timeout
+    errorDelayMax: 0,
+    responseType: "text",
+  });
+  const respHeaders: Record<string, string> = {};
+  for (const line of (xhr.getAllResponseHeaders() || "").split(/[\r\n]+/)) {
+    const i = line.indexOf(":");
+    if (i > 0) {
+      respHeaders[line.slice(0, i).trim().toLowerCase()] = line
+        .slice(i + 1)
+        .trim();
     }
   }
-  return { status: xhr.status, body };
-}
-
-async function httpJson(
-  method: string,
-  url: string,
-  payload?: unknown,
-  rawBody?: string | Uint8Array,
-  extraHeaders: Record<string, string> = {},
-): Promise<any> {
-  const { status, body } = await httpRaw(method, url, {
-    body:
-      rawBody ?? (payload !== undefined ? JSON.stringify(payload) : undefined),
-    headers:
-      rawBody !== undefined
-        ? extraHeaders
-        : { "Content-Type": "application/json", ...extraHeaders },
-    responseType: "json",
+  return new Response(xhr.responseText, {
+    status: xhr.status,
+    headers: respHeaders,
   });
-  if (status < 200 || status >= 300) {
-    const detail =
-      typeof body === "object" && body !== null
-        ? JSON.stringify(body)
-        : String(body);
-    throw new Error(`Mistral API error (HTTP ${status}): ${detail}`);
-  }
-  return body;
-}
+};
 
-/** Upload a local file to POST /v1/files (multipart, purpose=ocr). */
-async function uploadPdfFile(
-  filePath: string,
-  fileName: string,
-): Promise<string> {
-  const bytes = await readFileBytes(filePath);
-  const boundary = `----zoteroocr${Date.now().toString(16)}${Math.random()
-    .toString(16)
-    .slice(2)}`;
-  const body = buildMultipartBody(
-    { purpose: "ocr" },
-    "file",
-    fileName,
-    bytes,
-    "application/pdf",
-    boundary,
-  );
-  const resp = await httpJson("POST", `${API_BASE}/files`, undefined, body, {
-    "Content-Type": `multipart/form-data; boundary=${boundary}`,
-  });
-  if (!resp?.id) {
-    throw new Error(`File upload returned no id: ${JSON.stringify(resp)}`);
+/** Mistral SDK clients; use global fetch when available. */
+function makeClients(): { ocr: Ocr; files: Files } {
+  const options: SDKOptions = {
+    apiKey: apiKey(),
+    timeoutMs: 0, // no client-side timeout; OCR can run for minutes
+  };
+  if (typeof fetch !== "function" || typeof Request !== "function") {
+    options.httpClient = new HTTPClient({ fetcher: zoteroFetcher });
   }
-  return resp.id as string;
-}
-
-async function deleteUploadedFile(fileId: string): Promise<void> {
-  try {
-    await httpJson("DELETE", `${API_BASE}/files/${fileId}`);
-  } catch (e) {
-    ztoolkit.log(`Failed to delete uploaded file ${fileId}`, e);
-  }
+  return { ocr: new Ocr(options), files: new Files(options) };
 }
 
 /** Read a local file as bytes. */
@@ -139,6 +96,58 @@ async function readFileBytes(path: string): Promise<Uint8Array> {
     return contents;
   }
   return new Uint8Array(contents as ArrayBuffer);
+}
+
+/** Upload a local PDF via the SDK files API (purpose=ocr). */
+async function uploadPdfFile(
+  files: Files,
+  filePath: string,
+  fileName: string,
+): Promise<string> {
+  const bytes = await readFileBytes(filePath);
+  const resp = await files.upload({
+    file: { fileName, content: bytes },
+    purpose: "ocr",
+  });
+  if (!resp?.id) {
+    throw new Error(`File upload returned no id: ${JSON.stringify(resp)}`);
+  }
+  return resp.id;
+}
+
+async function deleteUploadedFile(files: Files, fileId: string): Promise<void> {
+  try {
+    await files.delete({ fileId });
+  } catch (e) {
+    ztoolkit.log(`Failed to delete uploaded file ${fileId}`, e);
+  }
+}
+
+/** Map the SDK response onto our plain OCR types. */
+function toOcrResponse(response: {
+  model: string;
+  pages?: Array<{
+    index: number;
+    markdown: string;
+    images?: Array<{ id?: string; imageBase64?: string | null }> | null;
+  }> | null;
+  usageInfo?: { pagesProcessed?: number; docSizeBytes?: number | null };
+}): OcrResponse {
+  return {
+    model: response.model,
+    usage_info: {
+      pages_processed: response.usageInfo?.pagesProcessed ?? 0,
+      doc_size_bytes: response.usageInfo?.docSizeBytes ?? null,
+    },
+    pages: (response.pages ?? []).map((p) => ({
+      index: p.index,
+      markdown: p.markdown,
+      images: (p.images ?? []).map((i) => ({
+        id: i.id,
+        image_base64: i.imageBase64 ?? null,
+      })),
+    })),
+  };
 }
 
 interface ConvertResult {
@@ -199,12 +208,16 @@ export async function convertAttachment(
 
   const model = getPref("model") || "mistral-ocr-latest";
   const includeImages = getPref("includeImages");
+  const excludeHeadersFooters = getPref("excludeHeadersFooters");
   const tableFormat = getPref("tableFormat") === "html" ? "html" : "markdown";
   const pages = validatePagesPref(getPref("pages") ?? "");
 
   progress?.(`Preparing ${fileName}…`, 10);
 
-  let document: Record<string, unknown>;
+  const { ocr, files } = makeClients();
+  let document:
+    | { type: "document_url"; documentUrl: string; documentName: string }
+    | { type: "file"; fileId: string };
   let uploadedFileId: string | null = null;
   if (nsFile.fileSize <= INLINE_MAX_BYTES) {
     // Inline as a base64 data URI (Zotero.File.generateDataURI turned async
@@ -212,28 +225,38 @@ export async function convertAttachment(
     const dataUri = `data:application/pdf;base64,${bytesToBase64(await readFileBytes(filePath))}`;
     document = {
       type: "document_url",
-      document_url: dataUri,
-      document_name: fileName,
+      documentUrl: dataUri,
+      documentName: fileName,
     };
   } else {
     progress?.(`Uploading ${fileName} to Mistral…`, 20);
-    uploadedFileId = await uploadPdfFile(filePath, fileName);
-    document = { type: "file", file_id: uploadedFileId };
+    uploadedFileId = await uploadPdfFile(files, filePath, fileName);
+    document = { type: "file", fileId: uploadedFileId };
   }
 
   let response: OcrResponse;
   try {
     progress?.(`Running OCR (${model})…`, 40);
-    response = (await httpJson("POST", `${API_BASE}/ocr`, {
+    const sdkResponse = await ocr.process({
       model,
       document,
-      include_image_base64: includeImages,
-      table_format: tableFormat,
+      includeImageBase64: includeImages,
+      tableFormat,
+      // Pull page headers/footers out of the markdown into separate fields.
+      extractHeader: excludeHeadersFooters,
+      extractFooter: excludeHeadersFooters,
       ...(pages ? { pages } : {}),
-    })) as OcrResponse;
+    });
+    response = toOcrResponse(sdkResponse);
+  } catch (e) {
+    const err = e as Error & { statusCode?: number };
+    throw new Error(
+      `Mistral OCR failed${err.statusCode ? ` (HTTP ${err.statusCode})` : ""}: ${err.message}`,
+      { cause: e },
+    );
   } finally {
     if (uploadedFileId) {
-      await deleteUploadedFile(uploadedFileId);
+      await deleteUploadedFile(files, uploadedFileId);
     }
   }
 
@@ -296,9 +319,14 @@ export async function convertAttachment(
     title: `${baseName}.md`,
     contentType: "text/markdown",
   });
-  // linkFromFile may not persist an explicit contentType for .md; set it.
-  mdItem.setField("contentType", "text/markdown");
-  await mdItem.saveTx();
+  // Best effort: Zotero 8 rejects setField("contentType") for attachments
+  // ("not a valid itemData field"), so don't fail the conversion over it.
+  try {
+    mdItem.setField("contentType", "text/markdown");
+    await mdItem.saveTx();
+  } catch (e) {
+    ztoolkit.log("Could not set contentType on markdown attachment", e);
+  }
 
   progress?.("Done", 100);
   return {

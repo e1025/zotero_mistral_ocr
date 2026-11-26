@@ -1,5 +1,9 @@
 import { assert } from "chai";
-import { convertAttachment } from "../src/modules/ocr";
+
+// Use the plugin's public API (Zotero.ZoteroOcr.api) instead of importing
+// src/modules/ocr directly, so the test bundle doesn't pull in the SDK.
+const convertAttachment = (attachment: any, progress?: any) =>
+  (Zotero as any).ZoteroOcr.api.convertAttachment(attachment, progress);
 
 // End-to-end test against the real Mistral OCR API.
 // The API key is read from a gitignored file (.scaffold/e2e-api-key.txt,
@@ -110,6 +114,7 @@ describe("e2e: mistral OCR conversion", function () {
     const mdItem = Zotero.Items.get(result.attachmentItemID);
     assert.isTrue(mdItem.isAttachment());
     assert.strictEqual(mdItem.parentItemID, parent.id);
-    assert.strictEqual(mdItem.getField("contentType"), "text/markdown");
+    const linkedPath = await mdItem.getFilePathAsync();
+    assert.match(String(linkedPath), /\.md$/);
   });
 });

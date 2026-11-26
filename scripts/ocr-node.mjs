@@ -39,6 +39,22 @@ if (!apiKey) {
 }
 
 // ---- Bundle the real plugin module -------------------------------------
+// Stub the SDK's optional peer deps (same as zotero-plugin.config.ts).
+const stubOptionalPeers = {
+  name: "stub-optional-peers",
+  setup(b) {
+    const optional =
+      /^(@opentelemetry\/|@livekit\/|@azure\/|@google-cloud\/|@msgpack\/|@hpcc-js\/)/;
+    b.onResolve({ filter: optional }, (args) => ({
+      path: args.path,
+      namespace: "optional-peer-stub",
+    }));
+    b.onLoad({ filter: /.*/, namespace: "optional-peer-stub" }, () => ({
+      contents: "module.exports = new Proxy({}, { get: () => () => {} });",
+      loader: "js",
+    }));
+  },
+};
 await build({
   entryPoints: [path.join(root, "src/modules/ocr.ts")],
   bundle: true,
@@ -46,6 +62,7 @@ await build({
   format: "esm",
   outfile: path.join(root, ".scaffold/ocr-bundle.mjs"),
   logLevel: "warning",
+  plugins: [stubOptionalPeers],
 });
 
 // ---- Minimal Zotero stubs ----------------------------------------------
@@ -55,6 +72,7 @@ const prefs = {
   maxPages: 50,
   maxFileSizeMB: 100,
   includeImages: true,
+  excludeHeadersFooters: true,
   tableFormat: "markdown",
   pages: "",
 };

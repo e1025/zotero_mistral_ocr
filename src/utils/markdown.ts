@@ -5,8 +5,9 @@
  */
 
 export interface OcrImage {
-  /** May be absent in newer OCR responses — then images are matched to
-   * markdown references by order of appearance. */
+  /** Image id as returned by the SDK (`id`); may be absent in raw API
+   * responses — then images are matched to markdown references by order. */
+  id?: string;
   image_id?: string;
   image_base64?: string | null;
   top_left_x?: number;
@@ -275,7 +276,7 @@ export function assembleMarkdown(
           return;
         }
         const { base64, ext } = splitDataUri(img.image_base64);
-        const refId = img.image_id ?? refs[i];
+        const refId = img.id ?? img.image_id ?? refs[i];
         let fileName = ensureImageFileName(refId ?? `img-${i}`, ext);
         if (usedFileNames.has(fileName)) {
           fileName = `p${page.index}-${fileName}`;

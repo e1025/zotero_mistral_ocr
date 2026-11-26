@@ -1,6 +1,8 @@
+import "./utils/polyfills";
 import { BasicTool } from "zotero-plugin-toolkit";
 import Addon from "./addon";
 import { config } from "../package.json";
+import { convertAttachment, convertSelectedAttachments } from "./modules/ocr";
 
 const basicTool = new BasicTool();
 
@@ -13,6 +15,9 @@ if (!basicTool.getGlobal("Zotero")[config.addonInstance]) {
   // @ts-expect-error - Plugin instance is not typed
   Zotero[config.addonInstance] = addon;
 }
+
+// Public API of the plugin, e.g. for tests: Zotero.ZoteroOcr.api.convertAttachment(...)
+addon.api = { convertAttachment, convertSelectedAttachments };
 
 function defineGlobal(name: Parameters<BasicTool["getGlobal"]>[0]): void;
 function defineGlobal(name: string, getter: () => any): void;

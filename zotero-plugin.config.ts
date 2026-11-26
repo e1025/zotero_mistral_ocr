@@ -35,6 +35,31 @@ export default defineConfig({
         bundle: true,
         target: "firefox115",
         outfile: `.scaffold/build/addon/content/scripts/${pkg.config.addonRef}.js`,
+        plugins: [
+          {
+            // The Mistral SDK dynamically imports optional peer deps
+            // (@opentelemetry/api, @livekit/rtc-node, ...). Stub them out so
+            // they don't need to be installed/bundled; they are only used
+            // for optional tracing/voice features we never call.
+            name: "stub-optional-peers",
+            setup(build) {
+              const optional =
+                /^(@opentelemetry\/|@livekit\/|@azure\/|@google-cloud\/|@msgpack\/|@hpcc-js\/)/;
+              build.onResolve({ filter: optional }, (args) => ({
+                path: args.path,
+                namespace: "optional-peer-stub",
+              }));
+              build.onLoad(
+                { filter: /.*/, namespace: "optional-peer-stub" },
+                () => ({
+                  contents:
+                    "module.exports = new Proxy({}, { get: () => () => {} });",
+                  loader: "js",
+                }),
+              );
+            },
+          },
+        ],
       },
     ],
   },
