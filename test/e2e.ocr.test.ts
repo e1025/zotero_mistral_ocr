@@ -116,14 +116,14 @@ describe("e2e: mistral OCR conversion", function () {
       assert.match(body, /limit cycles/i);
     }
     if (result.imageCount > 0) {
-      const imagesDir = result.mdPath.replace(/\.md$/, "_images");
+      // Every image link in the markdown must resolve relative to the .md.
+      const mdDir = result.mdPath.replace(/\/[^/]*$/, "");
+      const imagesDir = `${mdDir}/md_images`;
       assert.isTrue(
         Zotero.File.pathToFile(imagesDir).exists(),
         `expected ${imagesDir} to exist`,
       );
       assert.strictEqual(result.imageCount, 4);
-      // Every image link in the markdown must resolve relative to the .md.
-      const mdDir = result.mdPath.replace(/\/[^/]*$/, "");
       const linkTargets =
         body
           .match(/!\[[^\]]*\]\(([^)]+)\)/g)

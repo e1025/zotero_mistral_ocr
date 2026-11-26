@@ -290,7 +290,7 @@ export async function convertAttachment(
   }
 
   progress?.("Assembling Markdown…", 80);
-  const imagesDirName = `${baseName}_images`;
+  const imagesDirName = "md_images";
   const { markdown, images } = assembleMarkdown(response.pages, {
     includeImages,
     imagesDir: imagesDirName,

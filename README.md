@@ -15,7 +15,7 @@ Right-click a PDF attachment in the library and choose
 2. Assembles the per-page `markdown` into one document, prepends a YAML
    frontmatter block with the Zotero item metadata (title, authors, date,
    DOI, URL, source file, model, page count).
-3. Extracts embedded figures (when enabled) into `<pdfname>_images/` and
+3. Extracts embedded figures (when enabled) into `md_images/` and
    rewrites the image links to relative paths.
 4. Writes `<pdfname>.md` **next to the PDF file** and registers it in Zotero
    as a linked child attachment (`text/markdown`).
@@ -96,7 +96,7 @@ PDF attachment (getFilePathAsync)
   → ocr.process({ model, document, includeImageBase64, tableFormat, extractHeader,
                    extractFooter, pages? }) via the @mistralai/mistralai SDK
   → assemble pages[].markdown + frontmatter, extract pages[].images[]
-  → write <pdf>.md and <pdf>_images/ next to the PDF
+  → write <pdf>.md and md_images/ next to the PDF
   → Zotero.Attachments.linkFromFile() as child attachment
 ```
 
