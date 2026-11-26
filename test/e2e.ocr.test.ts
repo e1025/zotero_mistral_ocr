@@ -121,6 +121,27 @@ describe("e2e: mistral OCR conversion", function () {
         Zotero.File.pathToFile(imagesDir).exists(),
         `expected ${imagesDir} to exist`,
       );
+      assert.strictEqual(result.imageCount, 4);
+      // Every image link in the markdown must resolve relative to the .md.
+      const mdDir = result.mdPath.replace(/\/[^/]*$/, "");
+      const linkTargets =
+        body
+          .match(/!\[[^\]]*\]\(([^)]+)\)/g)
+          ?.map((m) => m.replace(/^!\[[^\]]*\]\(/, "").replace(/\)$/, "")) ??
+        [];
+      assert.isAtLeast(linkTargets.length, 1, "expected image links in md");
+      for (const target of linkTargets) {
+        assert.match(
+          target,
+          /_images\//,
+          `link ${target} should use the _images dir`,
+        );
+        const abs = `${mdDir}/${target}`;
+        assert.isTrue(
+          Zotero.File.pathToFile(abs).exists(),
+          `broken image link: ${target}`,
+        );
+      }
     }
 
     // A linked child attachment was registered in Zotero.
