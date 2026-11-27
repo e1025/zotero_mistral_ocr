@@ -34,18 +34,19 @@ Zotero → Settings → Mistral OCR and paste your API key from
 
 ## Preferences
 
-| Preference              | Default              | Description                                                                       |
-| ----------------------- | -------------------- | --------------------------------------------------------------------------------- |
-| `apiKey`                | —                    | Mistral API key (stored in Zotero prefs)                                          |
-| `model`                 | `mistral-ocr-latest` | OCR model id                                                                      |
-| `maxPages`              | 50                   | Confirm before converting more pages                                              |
-| `maxFileSizeMB`         | 100                  | Confirm before converting larger files                                            |
-| `includeImages`         | true                 | Extract figures into an images folder                                             |
-| `excludeHeadersFooters` | true                 | Pull page headers/footers out of the Markdown (`extract_header`/`extract_footer`) |
-| `tableFormat`           | `markdown`           | `markdown` or `html` tables                                                       |
-| `tablesToFile`          | false                | Write tables to `md_tables/` and link them instead of inlining them in the .md    |
-| `excludeMetadata`       | false                | Skip the YAML frontmatter — the .md starts directly with the OCR content          |
-| `pages`                 | empty                | Optional 0-based page selection, e.g. `0-9`                                       |
+| Preference              | Default              | Description                                                                         |
+| ----------------------- | -------------------- | ----------------------------------------------------------------------------------- |
+| `apiKey`                | —                    | Mistral API key (stored in Zotero prefs)                                            |
+| `apiUrl`                | empty                | API base URL override (default `https://api.mistral.ai`; e.g. EU endpoint or proxy) |
+| `model`                 | `mistral-ocr-latest` | OCR model id                                                                        |
+| `maxPages`              | 50                   | Confirm before converting more pages                                                |
+| `maxFileSizeMB`         | 100                  | Confirm before converting larger files                                              |
+| `includeImages`         | true                 | Extract figures into an images folder                                               |
+| `excludeHeadersFooters` | true                 | Pull page headers/footers out of the Markdown (`extract_header`/`extract_footer`)   |
+| `tableFormat`           | `markdown`           | `markdown` or `html` tables                                                         |
+| `tablesToFile`          | false                | Write tables to `md_tables/` and link them instead of inlining them in the .md      |
+| `excludeMetadata`       | false                | Skip the YAML frontmatter — the .md starts directly with the OCR content            |
+| `pages`                 | empty                | Optional 0-based page selection, e.g. `0-9`                                         |
 
 ## Development
 

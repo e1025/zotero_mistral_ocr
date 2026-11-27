@@ -77,6 +77,16 @@ function makeClients(): { ocr: Ocr; files: Files } {
     apiKey: apiKey(),
     timeoutMs: 0, // no client-side timeout; OCR can run for minutes
   };
+  const apiUrl = (getPref("apiUrl") ?? "").trim();
+  if (apiUrl) {
+    try {
+      options.serverURL = new URL(apiUrl).href;
+    } catch {
+      throw new Error(
+        `Invalid API base URL "${apiUrl}" in the plugin preferences.`,
+      );
+    }
+  }
   if (
     typeof fetch !== "function" ||
     typeof Request !== "function" ||

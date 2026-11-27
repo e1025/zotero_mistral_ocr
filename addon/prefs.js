@@ -1,4 +1,5 @@
 pref("apiKey", "");
+pref("apiUrl", "");
 pref("model", "mistral-ocr-latest");
 pref("maxPages", 50);
 pref("maxFileSizeMB", 100);

@@ -68,6 +68,7 @@ await build({
 // ---- Minimal Zotero stubs ----------------------------------------------
 const prefs = {
   apiKey,
+  apiUrl: process.env.MISTRAL_API_URL || "",
   model: "mistral-ocr-latest",
   maxPages: 50,
   maxFileSizeMB: 100,

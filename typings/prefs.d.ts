@@ -8,6 +8,7 @@ declare namespace _ZoteroTypes {
   interface Prefs {
     PluginPrefsMap: {
       "apiKey": string;
+      "apiUrl": string;
       "model": string;
       "maxPages": number;
       "maxFileSizeMB": number;
