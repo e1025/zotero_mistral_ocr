@@ -12,13 +12,13 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/diode/zotero_ocr.git"
+    "url": "git+https://github.com/e1025/zotero_mistral_ocr.git"
   },
   "author": "diode",
   "bugs": {
-    "url": "https://github.com/diode/zotero_ocr/issues"
+    "url": "https://github.com/e1025/zotero_mistral_ocr/issues"
   },
-  "homepage": "https://github.com/diode/zotero_ocr#readme",
+  "homepage": "https://github.com/e1025/zotero_mistral_ocr#readme",
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "start": "node --import ./scripts/node18-compat/register.mjs node_modules/zotero-plugin-scaffold/bin/zotero-plugin.mjs serve",
