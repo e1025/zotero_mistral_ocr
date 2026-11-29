@@ -27,7 +27,7 @@ tokens).
 ## Install
 
 Download the latest `mistral-ocr.xpi` from
-[Releases](https://github.com/diode/zotero_ocr/releases) and install it via
+[Releases](https://github.com/e1025/zotero_mistral_ocr/releases/latest) and install it via
 Zotero → Tools → Add-ons → Install Add-on From File. Then open
 Zotero → Settings → Mistral OCR and paste your API key from
 [console.mistral.ai](https://console.mistral.ai).
